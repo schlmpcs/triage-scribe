@@ -76,6 +76,22 @@ def test_system_prompt_states_role_rules_and_labels(offense, chunks):
     assert "High" in system and "Medium" in system and "Low" in system
 
 
+def test_system_prompt_includes_confidence_rubric(offense, chunks):
+    system, _ = build_prompt(offense, chunks)
+    lower = system.lower()
+    # The rubric must tell the model HOW to pick a confidence level, not just
+    # which labels are allowed.
+    assert "calibrate confidence" in lower
+    assert "reserve" in lower
+    # "High" is reserved for direct evidence of compromise (a successful auth).
+    high_clause = lower[lower.index("reserve") : lower.index("medium")]
+    assert "high" in high_clause
+    assert "direct evidence of compromise" in high_clause
+    assert "successful authentication" in high_clause
+    # "Medium" is the weaker/circumstantial case: no successful authentication.
+    assert "no successful authentication" in lower
+
+
 def test_user_prompt_renders_offense_and_decision_signal(offense, chunks):
     _, user = build_prompt(offense, chunks)
     assert "Brute-force burst against production auth server" in user

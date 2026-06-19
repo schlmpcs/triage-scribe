@@ -1,0 +1,42 @@
+{
+  "id": 49002,
+  "magnitude": 3,
+  "description": "RUL_0041205_common:Repeated_Auth_Failure_Single_Account",
+  "offenseSource": "10.30.5.40",
+  "formattedOffenseType": "Source IP",
+  "offenseMapperType": "BY_ATTACKER",
+  "attacker": "10.30.5.40",
+  "attackerDescription": "10.30.5.40 (app-worker-07.internal)",
+  "target": "10.30.5.10",
+  "targetDescription": "10.30.5.10 (backup-store-01.internal)",
+  "targetNetwork": "INFRA",
+  "domainName": "MERIDIAN",
+  "credibility": 3,
+  "severity": 3,
+  "relevance": 2,
+  "eventCount": 612,
+  "eventDescription": "612 events and 0 flows in 1 category",
+  "categoryCount": 1,
+  "attackerCount": 1,
+  "targetCount": 1,
+  "startTime": "Thu Jun 12 00:03:11 AQTT 2026",
+  "endTime": "Thu Jun 12 06:11:48 AQTT 2026",
+  "formattedDuration": "6 hours 8 minutes 37 seconds",
+  "closedWithCustomizedReason": false,
+  "archived": 0,
+  "top_events": [
+    {
+      "qid": 28501001,
+      "low_level_category": "Authentication Failed",
+      "high_level_category": "Authentication",
+      "sourceip": "10.30.5.40",
+      "sourceport": 38820,
+      "destinationip": "10.30.5.10",
+      "destinationport": 22,
+      "username": "backup-svc",
+      "event_outcome": "failure",
+      "PROTOCOLNAME": "TCP",
+      "count": 612
+    }
+  ]
+}

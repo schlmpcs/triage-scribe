@@ -66,6 +66,7 @@ def _openai_compatible_with_fake_client(completions: _FakeCompletions):
     llm._strict_tool = True
     llm._forced_tool_choice = True
     llm._max_tokens_param = "max_completion_tokens"
+    llm._temperature = 0.0
     return llm
 
 
@@ -97,6 +98,30 @@ def test_get_llm_deepseek_provider() -> None:
     assert llm._forced_tool_choice is False
     assert llm._max_tokens_param == "max_tokens"
     assert str(llm._client.base_url).rstrip("/") == settings.deepseek_base_url
+
+
+def test_get_llm_threads_default_temperature_zero() -> None:
+    for settings in (
+        _settings(llm_provider="anthropic", anthropic_api_key="test"),
+        _settings(llm_provider="openai", openai_api_key="test"),
+        _settings(llm_provider="deepseek", deepseek_api_key="test"),
+    ):
+        assert get_llm(settings)._temperature == 0.0
+
+
+def test_get_llm_threads_explicit_temperature() -> None:
+    llm = get_llm(
+        _settings(
+            llm_provider="deepseek",
+            deepseek_api_key="test",
+            llm_temperature=0.7,
+        )
+    )
+    assert llm._temperature == 0.7
+
+
+def test_settings_default_temperature_is_zero() -> None:
+    assert Settings(_env_file=None).llm_temperature == 0.0
 
 
 def test_get_llm_uses_explicit_model_override() -> None:
@@ -150,6 +175,8 @@ def test_openai_compatible_llm_forces_triage_tool_and_decodes_arguments() -> Non
     assert function["name"] == TRIAGE_TOOL_NAME
     assert function["strict"] is True
     assert completions.request["max_completion_tokens"] == 123
+    # Determinism is pinned: the request must carry an explicit temperature.
+    assert completions.request["temperature"] == 0
 
 
 def test_openai_compatible_llm_auto_choice_falls_back_to_content() -> None:

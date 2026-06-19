@@ -34,12 +34,19 @@ class LLMClient(Protocol):
 class AnthropicLLM:
     """Anthropic Claude backend. Structured output via forced tool-use."""
 
-    def __init__(self, model: str, api_key: str, max_tokens: int = 2048) -> None:
+    def __init__(
+        self,
+        model: str,
+        api_key: str,
+        max_tokens: int = 2048,
+        temperature: float = 0.0,
+    ) -> None:
         import anthropic  # lazy import: only when the real backend is used
 
         self._client = anthropic.Anthropic(api_key=api_key)
         self._model = model
         self._max_tokens = max_tokens
+        self._temperature = temperature
 
     def summarize(self, system: str, user: str) -> dict:
         tool = {
@@ -51,6 +58,7 @@ class AnthropicLLM:
         response = self._client.messages.create(
             model=self._model,
             max_tokens=self._max_tokens,
+            temperature=self._temperature,
             system=system,
             tools=[tool],
             tool_choice={"type": "tool", "name": TRIAGE_TOOL_NAME},
@@ -75,6 +83,7 @@ class OpenAICompatibleLLM:
         model: str,
         api_key: str,
         max_tokens: int = 2048,
+        temperature: float = 0.0,
         *,
         base_url: str | None = None,
         strict_tool: bool = True,
@@ -91,6 +100,7 @@ class OpenAICompatibleLLM:
         self._client = OpenAI(**client_args)
         self._model = model
         self._max_tokens = max_tokens
+        self._temperature = temperature
         self._strict_tool = strict_tool
         # Force the model to call submit_triage when the provider allows it.
         # DeepSeek "thinking" models reject a forced tool_choice, so they use
@@ -120,6 +130,7 @@ class OpenAICompatibleLLM:
             ],
             "tools": [{"type": "function", "function": function}],
             "tool_choice": tool_choice,
+            "temperature": self._temperature,
             self._max_tokens_param: self._max_tokens,
         }
         response = self._client.chat.completions.create(**request)
@@ -189,7 +200,10 @@ def get_llm(settings: Settings) -> LLMClient:
                 "the environment or .env (see .env.example)."
             )
         return AnthropicLLM(
-            model, settings.anthropic_api_key, settings.llm_max_tokens
+            model,
+            settings.anthropic_api_key,
+            settings.llm_max_tokens,
+            settings.llm_temperature,
         )
 
     if provider == "openai":
@@ -202,6 +216,7 @@ def get_llm(settings: Settings) -> LLMClient:
             model,
             settings.openai_api_key,
             settings.llm_max_tokens,
+            settings.llm_temperature,
             strict_tool=True,
             forced_tool_choice=True,
             max_tokens_param="max_completion_tokens",
@@ -216,6 +231,7 @@ def get_llm(settings: Settings) -> LLMClient:
         model,
         settings.deepseek_api_key,
         settings.llm_max_tokens,
+        settings.llm_temperature,
         base_url=settings.deepseek_base_url,
         strict_tool=False,
         # DeepSeek "thinking" models reject a forced tool_choice; use "auto".

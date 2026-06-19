@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     # If unset or blank, the provider backend chooses a provider-specific default.
     llm_model: str | None = None
     llm_max_tokens: int = 2048
+    # 0.0 keeps the LLM deterministic on identical input (same offense -> same
+    # output); raise it only if more varied wording is wanted.
+    llm_temperature: float = 0.0
     anthropic_api_key: str | None = None
     deepseek_api_key: str | None = None
     deepseek_base_url: str = "https://api.deepseek.com"

@@ -25,6 +25,12 @@ threat-intel, or any external facts that are not present in the offense or the K
 the decision signal and follow the playbook's escalation guidance in the KB \
 context — a successful login amid failed attempts is materially different from \
 failures alone.
+- Calibrate confidence to the strength of the evidence. Reserve "High" for \
+cases with direct evidence of compromise (e.g. a successful authentication \
+during the burst) or an unambiguous, KB-documented false-positive pattern. When \
+the call rests on weaker or circumstantial signals (e.g. an external source and \
+critical target but no successful authentication), use "Medium". Use "Low" when \
+the offense is too sparse to decide.
 - Your output must conform to the required schema. classification is exactly \
 "TP" (true positive) or "FP" (false positive). confidence is exactly one of \
 "High", "Medium", or "Low". Provide a concise summary, a classification \

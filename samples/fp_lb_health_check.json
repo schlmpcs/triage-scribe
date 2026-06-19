@@ -1,0 +1,42 @@
+{
+  "id": 49108,
+  "magnitude": 2,
+  "description": "RUL_0041200_common:Brute_Force_Auth_Multiple_Targets",
+  "offenseSource": "10.0.0.5",
+  "formattedOffenseType": "Source IP",
+  "offenseMapperType": "BY_ATTACKER",
+  "attacker": "10.0.0.5",
+  "attackerDescription": "10.0.0.5 (lb-core-01.infra.internal) - infrastructure load-balancer range 10.0.0.0/24",
+  "target": "10.14.8.22",
+  "targetDescription": "10.14.8.22 (auth-server-prod-01.internal)",
+  "targetNetwork": "PROD_SERVERS",
+  "domainName": "MERIDIAN",
+  "credibility": 2,
+  "severity": 4,
+  "relevance": 3,
+  "eventCount": 1440,
+  "eventDescription": "1440 events and 0 flows in 1 category",
+  "categoryCount": 1,
+  "attackerCount": 1,
+  "targetCount": 1,
+  "startTime": "Thu Jun 12 00:00:02 AQTT 2026",
+  "endTime": "Thu Jun 12 23:59:31 AQTT 2026",
+  "formattedDuration": "23 hours 59 minutes 29 seconds",
+  "closedWithCustomizedReason": false,
+  "archived": 0,
+  "top_events": [
+    {
+      "qid": 28501101,
+      "low_level_category": "Authentication Failed",
+      "high_level_category": "Authentication",
+      "sourceip": "10.0.0.5",
+      "sourceport": 0,
+      "destinationip": "10.14.8.22",
+      "destinationport": 22,
+      "username": null,
+      "event_outcome": "failure",
+      "PROTOCOLNAME": "TCP",
+      "count": 1440
+    }
+  ]
+}
