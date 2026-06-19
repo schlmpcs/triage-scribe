@@ -1,0 +1,24 @@
+# Triage Scribe — run the triage CLI in a container.
+#
+# This is a one-shot CLI, not a long-running server, so use `run` (not `up`):
+#
+#   docker compose run --rm triage-scribe                       # bundled sample offense
+#   docker compose run --rm triage-scribe /data/my-offense.json # your own (uncomment volumes)
+#
+# Configuration and the provider key are read from .env (env_file below);
+# secrets are never baked into the image.
+
+services:
+  triage-scribe:
+    build: .
+    image: triage-scribe:latest
+    env_file:
+      # Optional: if .env is absent, the image's defaults still apply (offline
+      # embedder), but an LLM call needs a provider key supplied some other way.
+      - path: .env
+        required: false
+    # Triage your own offense: drop the JSON file somewhere under ./offenses and
+    # pass its container path, e.g. `.../triage-scribe /data/my-offense.json`.
+    # volumes:
+    #   - ./offenses:/data:ro
+    command: ["kb/Offense"]

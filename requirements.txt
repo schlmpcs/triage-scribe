@@ -1,0 +1,8 @@
+# Runtime + test dependencies (mirrors pyproject.toml). Pin as needed.
+pydantic>=2.6
+pydantic-settings>=2.2
+python-dotenv>=1.0
+numpy>=1.26
+anthropic>=0.40      # Anthropic/Claude LLM provider
+openai>=1.40         # OpenAI LLM, DeepSeek-compatible calls, and hosted embeddings
+pytest>=8.0          # tests

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "triage-scribe"
+version = "0.1.0"
+description = "AI-assisted first-pass triage for SOC offenses via RAG over a SOC knowledge base."
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "python-dotenv>=1.0",
+    "numpy>=1.26",
+    "anthropic>=0.40",   # Anthropic/Claude LLM provider
+    "openai>=1.40",      # OpenAI LLM, DeepSeek-compatible calls, and hosted embeddings
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-cov>=5.0"]
+
+[project.scripts]
+triage-scribe = "triage_scribe.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["triage_scribe*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "live: end-to-end test that calls the selected real LLM provider; skipped without its API key",
+]

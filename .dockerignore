@@ -1,0 +1,30 @@
+# Keep the build context small and secrets out of the image.
+
+# Secrets — never bake real keys into an image. Configure at run time instead
+# (docker run --env-file .env / -e). The template is fine to ship; the real one
+# is not.
+.env
+
+# Virtualenvs and Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.coverage
+
+# Tests and dev-only material are not needed in a deployment image
+tests/
+
+# Docs, assignment artifacts, and VCS noise
+*.pdf
+*.zip
+.git/
+.gitignore
+.DS_Store
+
+# Docker's own files
+Dockerfile
+.dockerignore
+docker-compose.yml
