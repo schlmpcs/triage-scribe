@@ -11,7 +11,7 @@
 #
 # Individual targets are runnable on their own (see `make help`).
 
-PY ?= python
+PY ?= $(shell command -v python3 || command -v python)
 PYTEST ?= $(PY) -m pytest
 CLI ?= $(PY) -m triage_scribe.cli
 IMAGE ?= triage-scribe:latest
