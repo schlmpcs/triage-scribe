@@ -9,3 +9,4 @@ __pycache__/
 .coverage
 *.zip
 AI Engineer Technical Assignment.pdf
+*.local.md
