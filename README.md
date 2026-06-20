@@ -28,6 +28,7 @@ guide to running, configuring, and testing it.
 - [Results across providers](#results-across-providers)
 - [Testing](#testing)
 - [Design notes](#design-notes)
+- [Future work & improvements](#future-work--improvements)
 - [Project layout](#project-layout)
 - [Scope](#scope)
 
@@ -456,6 +457,96 @@ Two properties worth calling out:
   The offline test suite injects a deterministic in-memory fake embedder instead,
   so unit and integration tests stay hermetic with no key or network. The seam
   makes swapping in another hosted embeddings provider trivial.
+
+---
+
+## Future work & improvements
+
+This submission is deliberately bounded to SPEC §2 (see [Scope](#scope)) — small,
+hermetic, and reviewable. This section is the other half of that discipline: how
+I'd grow it into a production triage aid, and a record of the trade-offs I
+*consciously* deferred rather than missed. The seams that make the current code
+testable (the `LLMClient`, `Embedder`, and `VectorStore` interfaces) are the same
+ones that make most of this a contained change rather than a rewrite.
+
+**What I'd prioritize first** — ordered by return on effort:
+
+1. **An evaluation harness + labeled set.** You can't improve what you can't
+   measure; almost everything below rides on this. The golden test and the eight
+   fixtures are the seed.
+2. **Hybrid retrieval (dense + BM25).** The highest-leverage *quality* fix given
+   this corpus's RU-KB / EN-query + IOC-literal mix.
+3. **An HTTP interface.** The change that turns a CLI demo into something a SOC
+   can actually wire into a SIEM/SOAR pipeline.
+
+### Retrieval quality
+
+- **Hybrid lexical + dense retrieval.** Add BM25 beside the cosine search and
+  fuse with reciprocal-rank fusion. Dense carries the cross-lingual/semantic
+  match (Russian KB ↔ English query); BM25 nails exact IOC literals — IPs,
+  hostnames, usernames, ports — that an embedder can blur together. Isolated to
+  the retrieval module by the existing seams. *Deferred deliberately, not
+  overlooked:* on **this** KB the lexical half has little to bite on — none of the
+  offense's IOC literals appear in the KB and ~82% of it is Cyrillic — so without
+  the eval harness above to catch a regression it would add machinery (and noise
+  risk) for no measured gain. It earns its place once the KB carries IOC lists or
+  English content.
+- **Cross-encoder re-ranking.** Re-score the top-k with a re-ranker before prompt
+  assembly — a cheap precision win once the KB grows and top-k gets noisier.
+- **Scale-out vector store.** Swap the in-memory numpy index for FAISS / pgvector
+  / Chroma when the KB outgrows a brute-force scan. Only the `VectorStore`
+  implementation changes; everything upstream stays put.
+- **Structure-aware chunking + metadata filters.** Per-chunk metadata
+  (`doc_type`, severity threshold, asset class) so retrieval can *filter* as well
+  as rank — e.g. restrict to playbooks for an escalation question.
+
+### Evaluation & reliability
+
+- **A real eval harness.** Grow the fixtures into a labeled corpus and track
+  precision/recall on TP vs FP separately — a missed true positive and a false
+  escalation have very different costs — plus confidence calibration, gated in CI
+  as a regression suite.
+- **Confidence calibration.** The provider split on the borderline fixture
+  (`ambiguous_external_no_success`) shows confidence is the soft spot. Measure it
+  against labels; consider self-consistency (sample N, majority vote) for the gray
+  zone, where it matters most.
+- **Adversarial fixtures.** Red-team offenses — prompt-injection in offense
+  fields, near-miss false positives, malformed input — to probe robustness rather
+  than only the happy path.
+
+### Productization (beyond the CLI)
+
+- **HTTP / service interface.** A thin FastAPI wrapper so a SIEM/SOAR can POST an
+  offense and receive the AI-summary — the natural integration point. (Out of
+  SPEC §3 today, which is why it isn't here.)
+- **Batch triage.** Process a queue of offenses concurrently; the pure core
+  parallelizes cleanly.
+- **Observability.** Structured logs, per-stage latency, token/cost metrics, and
+  trace IDs — table stakes for anything analysts depend on, and the basis for
+  spotting drift.
+- **Embedding cache.** Cache KB embeddings keyed by content hash so an unchanged
+  KB isn't re-embedded on every startup.
+
+### Knowledge base & threat intel
+
+- **Live threat intel.** Replace the static `tor_exit_nodes.md` with a refreshed
+  feed (Tor exit list, IOC feeds) behind the same retrieval seam — SPEC keeps this
+  as a KB doc *by design*; this is how it'd become real.
+- **KB lifecycle.** Versioning + hot-reload so playbook edits land without a
+  restart, with provenance recording which KB version produced a given verdict.
+- **Analyst feedback loop.** Capture accept/override decisions to surface stale
+  playbooks and build a few-shot / fine-tuning signal over time — the path from
+  decision-support toward measurable accuracy gains.
+
+### Safety & robustness
+
+- **Prompt-injection hardening.** Treat both KB and offense text as untrusted;
+  keep instructions structurally separate from data and test for injection
+  explicitly.
+- **Secret / PII handling.** Redact sensitive fields before they reach a hosted
+  provider, and document data handling for SOC contexts.
+- **Provider resilience.** Backoff/retry on rate limits and transient API errors,
+  with a clear degraded-mode message rather than a silent failure.
 
 ---
 
