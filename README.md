@@ -25,6 +25,7 @@ guide to running, configuring, and testing it.
 - [Choosing a provider](#choosing-a-provider)
 - [Output contract](#output-contract)
 - [Golden example](#golden-example)
+- [Results across providers](#results-across-providers)
 - [Testing](#testing)
 - [Design notes](#design-notes)
 - [Project layout](#project-layout)
@@ -95,8 +96,10 @@ Two principles run through the whole thing:
 
 ## Quickstart
 
-Requires Python 3.10+. The simplest path needs **one API key** — your LLM
-provider's — and no separate embeddings key.
+Requires Python 3.10+. Embeddings use the OpenAI API, so the simplest single-key
+path is OpenAI as the LLM too — then one `OPENAI_API_KEY` covers both the LLM and
+embeddings. With Anthropic or DeepSeek as the LLM, also supply an `OPENAI_API_KEY`
+for embeddings.
 
 ```bash
 # 1. Create a virtualenv and install
@@ -116,17 +119,16 @@ The command reads the offense JSON, runs the pipeline, and prints the AI-summary
 as JSON to stdout. It exits non-zero with a clear message on an empty/invalid
 offense, a missing KB directory, or an unrecoverable LLM/schema failure.
 
-**A minimal single-key `.env` (DeepSeek example):**
+**A minimal single-key `.env` (OpenAI — one key for the LLM *and* embeddings):**
 
 ```ini
-LLM_PROVIDER=deepseek
-LLM_MODEL=deepseek-v4-pro
-DEEPSEEK_API_KEY=sk-...
-EMBEDDING_BACKEND=hash          # DeepSeek has no embeddings API; use the offline embedder
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-5.4-mini
+OPENAI_API_KEY=sk-...
 ```
 
-See [Choosing a provider](#choosing-a-provider) for the Anthropic and OpenAI
-setups.
+See [Choosing a provider](#choosing-a-provider) for the Anthropic and DeepSeek
+setups (both also use an `OPENAI_API_KEY` for embeddings).
 
 ---
 
@@ -178,15 +180,9 @@ docker run --rm --env-file .env triage-scribe
 ```
 
 That prints the same schema-valid AI-summary the CLI produces locally. The image
-runs as a non-root user and defaults to the offline `hash` embedder, so it works
-with **just an LLM provider key** — no separate embeddings key. For hosted,
-multilingual retrieval, override it:
-
-```bash
-docker run --rm --env-file .env \
-  -e EMBEDDING_BACKEND=openai -e OPENAI_API_KEY=sk-... \
-  triage-scribe
-```
+runs as a non-root user. Configuration — including the `OPENAI_API_KEY` used for
+embeddings (and for the LLM when `LLM_PROVIDER=openai`) — is supplied at run time
+via `--env-file .env`; no secrets are baked into the image.
 
 **Triage your own offense** by mounting the file and passing its path:
 
@@ -232,7 +228,7 @@ you need.
 | `OPENAI_API_KEY` | — | Required when `LLM_PROVIDER=openai`, **and** for OpenAI embeddings |
 | `DEEPSEEK_API_KEY` | — | Required when `LLM_PROVIDER=deepseek` |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek OpenAI-compatible endpoint |
-| `EMBEDDING_BACKEND` | `openai` | `openai` (hosted, multilingual) or `hash` (offline, deterministic) |
+| `EMBEDDING_BACKEND` | `openai` | Hosted OpenAI embeddings (multilingual) |
 | `EMBEDDING_MODEL` | `text-embedding-3-small` | Hosted embedding model (when backend is `openai`) |
 | `KB_DIR` | `./kb` | Knowledge-base directory |
 | `RETRIEVAL_K` | `4` | Top-k chunks retrieved |
@@ -257,8 +253,8 @@ The LLM and the embedder are independent choices. Pick one for each.
 
 | Provider | Key needed | Notes |
 |---|---|---|
-| **DeepSeek** | `DEEPSEEK_API_KEY` | Reasoning ("thinking") models like `deepseek-v4-pro`. One key; pair with `EMBEDDING_BACKEND=hash` since DeepSeek has no embeddings. |
-| **Anthropic** | `ANTHROPIC_API_KEY` | `claude-opus-4-8` by default — strongest structured reasoning. |
+| **DeepSeek** | `DEEPSEEK_API_KEY` (+ `OPENAI_API_KEY`) | Reasoning ("thinking") models like `deepseek-v4-pro`. DeepSeek has no embeddings API, so add an `OPENAI_API_KEY` for retrieval. |
+| **Anthropic** | `ANTHROPIC_API_KEY` (+ `OPENAI_API_KEY`) | `claude-opus-4-8` by default — strongest structured reasoning; add an `OPENAI_API_KEY` for embeddings. |
 | **OpenAI** | `OPENAI_API_KEY` | One key covers both the LLM and hosted embeddings. |
 
 **How structured output is enforced (and a provider quirk worth knowing).** The
@@ -270,17 +266,17 @@ pipeline uses `tool_choice="auto"` and falls back to parsing the message body if
 the model answers in text. Either way the returned object is validated against
 the schema (with one bounded retry) before it reaches you.
 
-### Embeddings backend
+### Embeddings
 
-| Backend | Key needed | Quality | When to use |
-|---|---|---|---|
-| `openai` | `OPENAI_API_KEY` | Semantic, multilingual | Best retrieval; the KB is in Russian while the query is English, so a multilingual model helps. |
-| `hash` | none | Lexical only | Offline, deterministic, zero-key fallback. Lower retrieval quality, but enough for the golden case (the prompt surfaces the decision signal explicitly). |
+Retrieval uses **OpenAI hosted embeddings** (`text-embedding-3-small`) — semantic
+and multilingual, which matters because the KB is in Russian while the offense and
+query are English. This requires an `OPENAI_API_KEY` (the same key also serves as
+the LLM key when `LLM_PROVIDER=openai`).
 
-> **DeepSeek has no embeddings endpoint** — it serves only chat/reasoning
-> models. If DeepSeek is your LLM, use `EMBEDDING_BACKEND=hash`, or supply an
-> `OPENAI_API_KEY` purely for embeddings. The embedder sits behind a thin
-> interface, so plugging in another hosted embeddings provider is a small change.
+> **DeepSeek has no embeddings endpoint** — it serves only chat/reasoning models.
+> If DeepSeek or Anthropic is your LLM, supply an `OPENAI_API_KEY` purely for
+> embeddings. The embedder sits behind a thin interface, so swapping in another
+> hosted embeddings provider is a small change.
 
 ---
 
@@ -321,8 +317,8 @@ likely compromise.
 **Expected verdict: `classification: TP`, `confidence: High`.**
 
 Running `python -m triage_scribe.cli kb/Offense` (here on `deepseek-v4-pro` with
-the offline `hash` embedder) produces — prose varies run to run; the
-classification, confidence, and provenance shape are the contract:
+OpenAI `text-embedding-3-small` embeddings) produces — prose varies run to run;
+the classification, confidence, and provenance shape are the contract:
 
 ```json
 {
@@ -332,16 +328,58 @@ classification, confidence, and provenance shape are the contract:
   "recommended_action": "Escalate immediately as INCIDENT. Review deploy-svc activity on auth-server-prod-01 around the event window; check for lateral movement and persistence; rotate the account's credentials; consider blocking the Tor exit node IP.",
   "confidence": "High",
   "retrieved_context": [
-    { "source": "brute_force_playbook.md", "score": 0.195 },
-    { "source": "tor_exit_nodes.md",       "score": 0.156 },
-    { "source": "brute_force_playbook.md", "score": 0.145 },
-    { "source": "tor_exit_nodes.md",       "score": 0.123 }
+    { "source": "brute_force_playbook.md", "score": 0.557 },
+    { "source": "brute_force_playbook.md", "score": 0.530 },
+    { "source": "brute_force_playbook.md", "score": 0.487 },
+    { "source": "tor_exit_nodes.md",       "score": 0.423 }
   ]
 }
 ```
 
-(The scores above are from the offline `hash` embedder; a hosted embedder
-produces different scores but the same relevant sources.)
+(Scores are cosine similarities from the OpenAI `text-embedding-3-small` embedder;
+the brute-force playbook and Tor note are the expected top sources.)
+
+---
+
+## Results across providers
+
+The same eight fixtures (`kb/Offense` plus the seven in `samples/`) run through
+both supported reasoning LLMs with everything else held constant — `temperature=0`
+(pinned), OpenAI `text-embedding-3-small` embeddings, `RETRIEVAL_K=4`. Retrieval
+is therefore identical across the two columns, so any difference is the LLM's
+alone. One live run per cell, 2026-06-20.
+
+| Fixture | Expected | DeepSeek `deepseek-v4-pro` | OpenAI `gpt-5.4-mini` |
+|---|---|---|---|
+| `kb/Offense` (golden) | TP / High | TP / High ✅ | TP / High ✅ |
+| `tp_rdp_success_dc` | TP / High | TP / High ✅ | TP / High ✅ |
+| `tp_winrm_success_cicd` | TP / High | TP / High ✅ | TP / High ✅ |
+| `fp_internal_vuln_scanner` | FP | FP / High ✅ | FP / High ✅ |
+| `fp_misconfigured_svc_account` | FP | FP / Medium ✅ | FP / Medium ✅ |
+| `fp_lb_health_check` | FP | FP / High ✅ | FP / High ✅ |
+| `ambiguous_external_no_success` | TP / Medium (gray) | TP / Medium ✅ | TP / High |
+| `edge_partial_minimal` | TP | TP / High ✅ | TP / High ✅ |
+
+**Reading it:**
+
+- **Classification is identical and correct on both providers — 8/8.** The TP/FP
+  decision never hinges on the model here; the pipeline and KB carry it. That is
+  the property you want from a triage aid.
+- **Confidence agrees on 7 of 8.** The lone split is the deliberately borderline
+  `ambiguous_external_no_success`, engineered to lack the decisive
+  `event_outcome: "success"` signal. DeepSeek returns **Medium**; OpenAI returns
+  **High**. The confidence rubric in `SYSTEM_PROMPT` reserves *High* for direct
+  evidence of compromise and asks for *Medium* on external/critical-but-no-success
+  cases — so DeepSeek tracks the rubric more conservatively, while OpenAI is more
+  assertive on circumstantial evidence. Both still classify it TP: exactly the
+  human-review "gray zone" this fixture exists to probe.
+- **Determinism caveat.** `temperature=0` is pinned, but both are *reasoning*
+  models whose batched inference is not bit-reproducible; on the two genuinely
+  borderline fixtures (`fp_misconfigured_svc_account`,
+  `ambiguous_external_no_success`) confidence can shift by one level between runs,
+  while **classification stays put**. See
+  [`samples/baseline-results.md`](samples/baseline-results.md) for per-fixture
+  retrieval scores and the repeated-run determinism notes.
 
 ---
 
@@ -413,12 +451,11 @@ Two properties worth calling out:
   in-process index — zero infra, satisfies "no DB", rebuilt from `kb/` each
   start.
 - **Embeddings choice.** The KB documents are in **Russian** while the offense
-  and query are English, so cross-lingual retrieval matters — a multilingual
-  hosted embedder handles it well, and avoids a heavy `torch` dependency. The
-  dependency-free `hash` backend keeps tests deterministic and offline and gives
-  a no-extra-key fallback; it's lexical, so its cross-lingual recall is weaker,
-  but the prompt surfaces the decision signal regardless. The seam makes swapping
-  in `sentence-transformers` or another hosted provider trivial.
+  and query are English, so cross-lingual retrieval matters — OpenAI's hosted
+  `text-embedding-3-small` handles it well and avoids a heavy `torch` dependency.
+  The offline test suite injects a deterministic in-memory fake embedder instead,
+  so unit and integration tests stay hermetic with no key or network. The seam
+  makes swapping in another hosted embeddings provider trivial.
 
 ---
 
@@ -431,7 +468,7 @@ triage_scribe/
   ingest/
     loader.py        # read KB files, attach {source, doc_type}
     chunker.py       # markdown-heading-aware / paragraph chunking with overlap
-    embedder.py      # Embedder protocol + OpenAI + hash backends
+    embedder.py      # Embedder protocol + OpenAI backend (+ a deterministic fake for tests)
     store.py         # in-memory cosine vector store
   retrieval.py       # build_query (surfaces the success event) + retrieve
   prompt.py          # system + user prompt assembly
