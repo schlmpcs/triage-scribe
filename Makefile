@@ -11,7 +11,7 @@
 #
 # Individual targets are runnable on their own (see `make help`).
 
-PY ?= $(shell command -v python3 || command -v python)
+PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,$(shell command -v python3 || command -v python))
 PYTEST ?= $(PY) -m pytest
 CLI ?= $(PY) -m triage_scribe.cli
 IMAGE ?= triage-scribe:latest
@@ -29,7 +29,7 @@ help: ## Show this help
 		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
 install: ## Install the package + dev tooling (editable)
-	pip install -e ".[dev]"
+	$(PY) -m pip install -e ".[dev]"
 
 test: ## Offline suite — deterministic, no API key, never touches the network
 	$(PYTEST) -q -m 'not live'
